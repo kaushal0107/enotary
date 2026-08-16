@@ -1,0 +1,21 @@
+services:
+  mysql:
+    image: mysql:8
+    container_name: enotary-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: enotary
+      MYSQL_DATABASE: enotary
+      MYSQL_USER: enotary
+      MYSQL_PASSWORD: enotary
+    ports:
+      - "3307:3306"
+    volumes:
+      - enotary_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uenotary", "-penotary"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  enotary_mysql:
