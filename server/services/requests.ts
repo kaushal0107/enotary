@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { db } from "../db/index.js";
 import { ApiError } from "../lib/errors.js";
 import type { RequestStatus, SessionUser } from "../lib/types.js";
+import { generateAttestation } from "./attestation.js";
 
 const TRANSITIONS: Record<RequestStatus, RequestStatus[]> = {
   draft: ["awaiting_payment", "cancelled"],
@@ -153,13 +154,36 @@ export async function decide(
   if (!row) throw ApiError.notFound("That request does not exist.");
   assertTransition(row.status, outcome);
 
+  const decidedAt = new Date();
+
   await db("requests").where({ id }).update({
     status: outcome,
     assigned_notary_id: notary.id,
     decision_note: note ?? null,
-    decided_at: db.fn.now(),
+    decided_at: decidedAt,
     updated_at: db.fn.now(),
   });
   await audit(id, notary.id, outcome, note);
+
+  if (outcome === "approved") {
+    const service = await db("notary_services").where({ id: row.service_id }).first();
+    const documents = await db("documents")
+      .where({ request_id: id })
+      .whereNot({ kind: "attestation" })
+      .select("original_name", "checksum");
+
+    await generateAttestation({
+      requestId: id,
+      reference: row.reference,
+      serviceName: service?.name ?? "Notarisation",
+      applicantName: row.applicant_name,
+      purpose: row.purpose,
+      notaryName: notary.fullName,
+      documents,
+      decidedAt,
+    });
+    await audit(id, notary.id, "attestation_issued");
+  }
+
   return getRequest(id, notary);
 }

@@ -229,6 +229,32 @@ describe("notarisation lifecycle", () => {
     expect(again.status).toBe(409);
 
     const actions = approved.body.timeline.map((entry: { action: string }) => entry.action);
-    expect(actions).toEqual(["created", "submitted", "payment_received", "approved"]);
+    expect(actions).toEqual([
+      "created",
+      "submitted",
+      "payment_received",
+      "approved",
+      "attestation_issued",
+    ]);
+
+    const attestation = approved.body.documents.find(
+      (doc: { kind: string }) => doc.kind === "attestation",
+    );
+    expect(attestation).toBeTruthy();
+    expect(attestation.mime_type).toBe("application/pdf");
+    expect(attestation.size_bytes).toBeGreaterThan(1000);
+
+    const download = await fetch(`${base}/api/documents/${attestation.id}`, {
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    });
+    expect(download.status).toBe(200);
+    expect(download.headers.get("content-type")).toBe("application/pdf");
+    const bytes = Buffer.from(await download.arrayBuffer());
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+
+    const strangerDownload = await fetch(`${base}/api/documents/${attestation.id}`, {
+      headers: { Authorization: `Bearer ${otherToken}` },
+    });
+    expect(strangerDownload.status).toBe(403);
   });
 });

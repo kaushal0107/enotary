@@ -1,11 +1,9 @@
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { db } from "../db/index.js";
+import { storage } from "../lib/storage.js";
 import { ApiError } from "../lib/errors.js";
 import type { SessionUser } from "../lib/types.js";
 
-const uploadDir = process.env.UPLOAD_DIR ?? "./uploads";
 const allowed = new Set(["application/pdf", "image/jpeg", "image/png"]);
 
 export async function attachDocument(
@@ -30,10 +28,7 @@ export async function attachDocument(
 
   const safeName = file.originalname.replace(/[^\w.-]/g, "_").slice(-80);
   const storageKey = `${requestId}/${Date.now()}-${safeName}`;
-  const target = path.join(uploadDir, storageKey);
-
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(target, file.buffer);
+  await storage.put(storageKey, file.buffer, file.mimetype);
 
   const [id] = await db("documents").insert({
     request_id: requestId,
@@ -60,6 +55,6 @@ export async function readDocument(documentId: number, user: SessionUser) {
     throw ApiError.forbidden("That document is not yours.");
   }
 
-  const buffer = await fs.readFile(path.join(uploadDir, row.storage_key));
+  const buffer = await storage.get(row.storage_key);
   return { row, buffer };
 }

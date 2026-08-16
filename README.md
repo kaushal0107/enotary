@@ -106,6 +106,7 @@ from draft to approved, and the attempts that should fail:
 - a replayed payment callback
 - rejecting without a written reason
 - approving an already approved request
+- another citizen downloading the attestation certificate
 
 It also asserts the audit trail reads `created → submitted → payment_received → approved`.
 
@@ -115,17 +116,39 @@ Built for Vercel: the Vite app is static and `api/index.ts` exports the Express 
 serverless handler, with `vercel.json` rewriting `/api/*` to it. The Knex pool is capped
 low for serverless and the client is cached on `globalThis` so warm invocations reuse it.
 
-Two things to change for a real deployment:
+For a real deployment set `S3_BUCKET` and friends so uploads do not land on the ephemeral
+serverless filesystem, and point `DATABASE_*` at managed MySQL (PlanetScale or Aiven) with
+`DATABASE_SSL=true`.
 
-- **File storage.** Uploads currently go to local disk, which is fine for development but
-  not for serverless, where the filesystem is ephemeral. `server/services/documents.ts`
-  isolates read and write behind two functions; swapping them for S3 or Vercel Blob is a
-  contained change.
-- **Managed MySQL.** PlanetScale or Aiven, with `DATABASE_SSL=true`.
+## The attestation certificate
+
+Approving a request generates a PDF certificate with `pdf-lib` and files it against the
+request as a document of kind `attestation`, so it appears in the citizen's document list
+and downloads through the same ownership-checked route as everything else.
+
+The certificate lists **the SHA-256 of every attested document**. That is the part that
+matters: the checksum fixes the exact file that was reviewed, so a document that does not
+hash to the same value is provably not the one that was attested. Without it a
+"notarised" PDF asserts nothing about which file the notary actually saw.
+
+## Storage
+
+`server/lib/storage.ts` picks a driver at import time — local disk by default, S3
+compatible when `S3_BUCKET` is set. The AWS SDK is imported dynamically so it is only a
+dependency when actually used, which keeps the local install small and the serverless
+bundle honest.
+
+```bash
+S3_BUCKET=enotary-documents
+S3_REGION=ap-south-1
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+S3_ENDPOINT=            # set for R2, MinIO or another S3 compatible host
+```
 
 ## Known gaps
 
-- The approved output is a status and a note, not a generated stamped PDF. Producing the
-  attested document is the obvious next piece.
 - No slot booking for video verification, which some notarisation types legally require.
 - Notaries are seeded rather than onboarded and verified against a bar registry.
+- The certificate is not digitally signed with a PKI certificate; a production deployment
+  would sign the PDF so tampering is detectable without consulting this system.
