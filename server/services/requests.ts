@@ -76,9 +76,9 @@ export async function getRequest(id: number, user: SessionUser) {
   }
 
   const [documents, payments, timeline] = await Promise.all([
-    db("documents").where({ request_id: id }).orderBy("uploaded_at"),
-    db("payments").where({ request_id: id }).orderBy("created_at"),
-    db("audit_log").where({ request_id: id }).orderBy("created_at"),
+    db("documents").where({ request_id: id }).orderBy([{ column: "uploaded_at" }, { column: "id" }]),
+    db("payments").where({ request_id: id }).orderBy([{ column: "created_at" }, { column: "id" }]),
+    db("audit_log").where({ request_id: id }).orderBy([{ column: "created_at" }, { column: "id" }]),
   ]);
 
   return { ...row, documents, payments, timeline };
