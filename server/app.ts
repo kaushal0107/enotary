@@ -173,6 +173,16 @@ export function createApp() {
     }
   });
 
+  app.post("/api/payments/mock/complete", requireAuth, async (req, res, next) => {
+    try {
+      const requestId = Number(req.body?.requestId);
+      if (!Number.isInteger(requestId)) throw ApiError.badRequest("Missing request id.");
+      res.json(await payments.completeMockPayment(requestId, currentUser(req)));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/payments/callback", async (req, res, next) => {
     try {
       const body = paytmCallbackSchema.passthrough().parse(req.body);

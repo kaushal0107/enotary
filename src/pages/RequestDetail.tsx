@@ -84,15 +84,7 @@ export function RequestDetail() {
       };
 
       if (!started.configured) {
-        await api.payCallback({
-          ORDERID: started.params.ORDER_ID,
-          TXNID: `SIM-${Date.now()}`,
-          STATUS: "TXN_SUCCESS",
-          TXNAMOUNT: started.params.TXN_AMOUNT,
-          RESPCODE: "01",
-          RESPMSG: "Txn Success",
-          CHECKSUMHASH: started.params.CHECKSUMHASH,
-        });
+        await api.completeMockPayment(detail.id);
         setNotice("Paytm keys are not configured, so a signed test transaction was recorded instead.");
         load();
         return;

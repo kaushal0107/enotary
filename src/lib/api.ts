@@ -62,5 +62,6 @@ export const api = {
     request(`/requests/${id}/reject`, { method: "POST", body: { note } }),
   startPayment: (requestId: number) =>
     request("/payments/start", { method: "POST", body: { requestId } }),
-  payCallback: (body: unknown) => request("/payments/callback", { method: "POST", body }),
+  completeMockPayment: (requestId: number) =>
+    request("/payments/mock/complete", { method: "POST", body: { requestId } }),
 };

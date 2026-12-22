@@ -266,3 +266,80 @@ describe("notarisation lifecycle", () => {
     expect(strangerDownload.status).toBe(403);
   });
 });
+
+describe("mock payment provider", () => {
+  it("completes a payment the way the browser does when Paytm is not configured", async () => {
+    const created = await call("/api/requests", {
+      method: "POST",
+      token: citizenToken,
+      body: {
+        serviceSlug: "affidavit",
+        applicantName: "Test Citizen",
+        applicantPhone: "+91 91111 11111",
+        purpose: "Affidavit paid through the mock payment provider.",
+      },
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.id;
+
+    expect((await upload(id, citizenToken, "mock payment draft")).status).toBe(201);
+    expect((await call(`/api/requests/${id}/submit`, { method: "POST", token: citizenToken })).status).toBe(200);
+
+    const early = await call("/api/payments/mock/complete", {
+      method: "POST",
+      token: citizenToken,
+      body: { requestId: id },
+    });
+    expect(early.status).toBe(409);
+
+    const started = await call("/api/payments/start", {
+      method: "POST",
+      token: citizenToken,
+      body: { requestId: id },
+    });
+    expect(started.status).toBe(200);
+    expect(started.body.configured).toBe(false);
+
+    // The old browser flow reused the transaction-request checksum for the
+    // callback; it must not verify.
+    const reused = await call("/api/payments/callback", {
+      method: "POST",
+      body: {
+        ORDERID: started.body.params.ORDER_ID,
+        TXNID: "SIM-REUSED",
+        STATUS: "TXN_SUCCESS",
+        TXNAMOUNT: started.body.params.TXN_AMOUNT,
+        RESPCODE: "01",
+        RESPMSG: "Txn Success",
+        CHECKSUMHASH: started.body.params.CHECKSUMHASH,
+      },
+    });
+    expect(reused.status).toBe(401);
+
+    const stranger = await call("/api/payments/mock/complete", {
+      method: "POST",
+      token: otherToken,
+      body: { requestId: id },
+    });
+    expect(stranger.status).toBe(403);
+
+    const completed = await call("/api/payments/mock/complete", {
+      method: "POST",
+      token: citizenToken,
+      body: { requestId: id },
+    });
+    expect(completed.status).toBe(200);
+    expect(completed.body).toEqual({ status: "paid", requestId: id });
+
+    const inReview = await call(`/api/requests/${id}`, { token: citizenToken });
+    expect(inReview.body.status).toBe("in_review");
+    expect(inReview.body.payments[0].status).toBe("paid");
+
+    const again = await call("/api/payments/mock/complete", {
+      method: "POST",
+      token: citizenToken,
+      body: { requestId: id },
+    });
+    expect(again.status).toBe(409);
+  });
+});
