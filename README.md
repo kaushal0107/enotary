@@ -1,13 +1,89 @@
 # eNotary
 
+[![CI](https://github.com/kaushal0107/enotary/actions/workflows/ci.yml/badge.svg)](https://github.com/kaushal0107/enotary/actions/workflows/ci.yml)
+
 An online notary portal. A citizen picks a service, uploads the documents, pays the
 statutory fee and tracks the request by reference number; a registered notary reviews the
 submission and approves or rejects it with a reason. The point is to remove the day lost
 queuing at a court for a signature.
 
-**Stack:** React · Vite · TypeScript · Tailwind CSS · Express · Node · Knex · MySQL · Paytm
+## Features
 
----
+- Service catalogue with fee, turnaround and required documents per service
+- Document upload (PDF, JPEG, PNG) with a SHA-256 checksum per file
+- Paytm checkout with server-side checksum verification, plus a mock mode for local use
+- Notary review queue with approve, or reject with a written reason
+- PDF attestation certificate that lists the checksum of every attested document
+- Append-only audit trail behind the request history
+- Local disk or S3-compatible document storage
+
+## Stack
+
+- **Web:** React 19, React Router, Vite 8, TypeScript, Tailwind CSS 4
+- **API:** Express 5, TypeScript, Zod, JWT, bcrypt, pdf-lib
+- **Data:** MySQL 8 via Knex migrations
+- **Tooling:** Vitest, oxlint, GitHub Actions; deploys to Vercel
+
+## Getting started
+
+Needs Node 24 (the version CI uses) and Docker for the local MySQL container.
+
+```bash
+npm install
+cp .env.example .env
+npm run db:up      # mysql 8 in docker on port 3307
+npm run migrate
+npm run seed       # services plus two demo accounts
+npm run dev        # api on :4100, web on :5174
+```
+
+Seeded logins, password `password123`:
+
+| Email | Role |
+| --- | --- |
+| `citizen@example.com` | Citizen |
+| `notary@example.com` | Notary |
+
+`npm run seed` clears every table before inserting, so do not run it against data you
+want to keep.
+
+## Testing
+
+```bash
+npm test           # api suite against the mysql from npm run db:up
+npm run lint
+npm run typecheck
+npm run build
+```
+
+The suite drives the real API against a real MySQL instance rather than mocks, because
+most of what matters is state transitions and access control. It needs a migrated
+database but not the seed: the setup upserts the service catalogue and creates its own
+test accounts. It covers the happy path from draft to approved, and the attempts that
+should fail:
+
+- registering an email that already exists
+- logging in with a wrong password, registering with a short one
+- a citizen reading someone else's request
+- a citizen reaching the notary queue or approving their own request
+- submitting with no documents attached
+- attaching a document after submission
+- attaching the same file twice
+- approving before payment
+- a forged payment checksum
+- a replayed payment callback
+- rejecting without a written reason
+- approving an already approved request
+- another citizen downloading the attestation certificate
+
+It also asserts the audit trail reads
+`created → submitted → payment_received → approved → attestation_issued`.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests. It starts a
+MySQL 8 service container, then runs lint, typecheck, migrations, the test suite and the
+production build.
 
 ## Model
 
@@ -64,52 +140,6 @@ instead of redirecting, so the whole flow works locally with no merchant account
   SHA-256 checksum per file that also blocks attaching the same document twice.
 - Document downloads check ownership: a citizen can only read files on their own request.
 
-## Running it
-
-```bash
-npm install
-cp .env.example .env
-npm run db:up      # mysql in docker
-npm run migrate
-npm run seed
-npm run dev        # api on :4100, web on :5174
-```
-
-Seeded logins, password `password123`:
-
-| Email | Role |
-| --- | --- |
-| `citizen@example.com` | Citizen |
-| `notary@example.com` | Notary |
-
-```bash
-npm test         # api suite against real mysql
-npm run typecheck
-npm run build
-```
-
-## Tests
-
-The suite drives the real API against a real MySQL instance rather than mocks, because
-most of what matters is state transitions and access control. It covers the happy path
-from draft to approved, and the attempts that should fail:
-
-- registering an email that already exists
-- logging in with a wrong password, registering with a short one
-- a citizen reading someone else's request
-- a citizen reaching the notary queue or approving their own request
-- submitting with no documents attached
-- attaching a document after submission
-- attaching the same file twice
-- approving before payment
-- a forged payment checksum
-- a replayed payment callback
-- rejecting without a written reason
-- approving an already approved request
-- another citizen downloading the attestation certificate
-
-It also asserts the audit trail reads `created → submitted → payment_received → approved`.
-
 ## Deploying
 
 Built for Vercel: the Vite app is static and `api/index.ts` exports the Express app as a
@@ -152,3 +182,7 @@ S3_ENDPOINT=            # set for R2, MinIO or another S3 compatible host
 - Notaries are seeded rather than onboarded and verified against a bar registry.
 - The certificate is not digitally signed with a PKI certificate; a production deployment
   would sign the PDF so tampering is detectable without consulting this system.
+
+## License
+
+[MIT](LICENSE)
