@@ -128,7 +128,9 @@ verification is rejected with 401 and the request stays unpaid; a repeated callb
 order already marked paid is reported as `already_recorded` rather than reprocessed.
 
 Without `PAYTM_MID` and `PAYTM_MERCHANT_KEY` the app records a signed test transaction
-instead of redirecting, so the whole flow works locally with no merchant account.
+instead of redirecting, so the whole flow works locally with no merchant account. That
+mock provider is only available outside production and only with `ALLOW_DEV_SECRETS=true`
+(set in `.env.example`).
 
 ## Security notes
 
@@ -136,6 +138,10 @@ instead of redirecting, so the whole flow works locally with no merchant account
   email is unknown, so response timing does not reveal whether an account exists.
 - JWT in the `Authorization` header, verified per request; the role comes from the signed
   token, never from the client body.
+- Signing secrets fail closed (`server/lib/secrets.ts`). With `NODE_ENV=production` the
+  API refuses to start unless `JWT_SECRET`, `PAYTM_MID` and `PAYTM_MERCHANT_KEY` are set to
+  real values; built-in development secrets need an explicit `ALLOW_DEV_SECRETS=true`
+  and are rejected in production.
 - Uploads restricted to PDF, JPEG and PNG with a size cap, filenames sanitised, and a
   SHA-256 checksum per file that also blocks attaching the same document twice.
 - Document downloads check ownership: a citizen can only read files on their own request.
@@ -146,7 +152,8 @@ Built for Vercel: the Vite app is static and `api/index.ts` exports the Express 
 serverless handler, with `vercel.json` rewriting `/api/*` to it. The Knex pool is capped
 low for serverless and the client is cached on `globalThis` so warm invocations reuse it.
 
-For a real deployment set `S3_BUCKET` and friends so uploads do not land on the ephemeral
+Production requires `JWT_SECRET`, `PAYTM_MID` and `PAYTM_MERCHANT_KEY`; the API will not
+start without them. For a real deployment also set `S3_BUCKET` and friends so uploads do not land on the ephemeral
 serverless filesystem, and point `DATABASE_*` at managed MySQL (PlanetScale or Aiven) with
 `DATABASE_SSL=true`.
 
