@@ -7,6 +7,13 @@ statutory fee and tracks the request by reference number; a registered notary re
 submission and approves or rejects it with a reason. The point is to remove the day lost
 queuing at a court for a signature.
 
+**[Live demo](https://kaushal0107.github.io/enotary/)**: sign in as `citizen@example.com` or
+`notary@example.com` with `password123`.
+
+The hosted demo runs entirely in the browser. It uses the same UI, validation schemas and
+lifecycle rules, with sample data in `localStorage` and simulated payments in place of MySQL
+and Paytm (see [`src/demo`](src/demo)). To try the real API, run it locally as described below.
+
 ## Features
 
 - Service catalogue with fee, turnaround and required documents per service
