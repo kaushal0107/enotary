@@ -1,11 +1,15 @@
 import crypto from "node:crypto";
+import { getSecrets } from "../lib/secrets.js";
 
 const IV = "@@@@&&&&####$$$$";
-const merchantKey = process.env.PAYTM_MERCHANT_KEY ?? "mock-merchant-key0";
-export const mid = process.env.PAYTM_MID ?? null;
-export const configured = Boolean(process.env.PAYTM_MID && process.env.PAYTM_MERCHANT_KEY);
+
+/** True when real Paytm credentials are configured; false means the dev-only mock provider. */
+export function isConfigured(): boolean {
+  return getSecrets().paytm.mode === "live";
+}
 
 function normalisedKey(): Buffer {
+  const { merchantKey } = getSecrets().paytm;
   return Buffer.from(merchantKey.padEnd(16, "0").slice(0, 16), "utf8");
 }
 
@@ -60,7 +64,7 @@ export function buildTransactionParams(input: {
   phone: string;
 }): Record<string, string> {
   const params: Record<string, string> = {
-    MID: mid ?? "MOCKMID00000000000",
+    MID: getSecrets().paytm.mid,
     ORDER_ID: input.orderId,
     CUST_ID: input.customerId,
     INDUSTRY_TYPE_ID: "Retail",

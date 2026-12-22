@@ -2,20 +2,21 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { db } from "../db/index.js";
 import { ApiError } from "../lib/errors.js";
+import { getSecrets } from "../lib/secrets.js";
 import type { Role, SessionUser } from "../lib/types.js";
 
-const secret = process.env.JWT_SECRET ?? "development-only-secret";
 const expiresIn = process.env.JWT_EXPIRES_IN ?? "7d";
 
 export function issueToken(user: SessionUser): string {
-  return jwt.sign({ sub: String(user.id), email: user.email, role: user.role, name: user.fullName }, secret, {
+  const payload = { sub: String(user.id), email: user.email, role: user.role, name: user.fullName };
+  return jwt.sign(payload, getSecrets().jwtSecret, {
     expiresIn,
   } as jwt.SignOptions);
 }
 
 export function readToken(token: string): SessionUser {
   try {
-    const payload = jwt.verify(token, secret) as jwt.JwtPayload;
+    const payload = jwt.verify(token, getSecrets().jwtSecret) as jwt.JwtPayload;
     return {
       id: Number(payload.sub),
       email: String(payload.email),

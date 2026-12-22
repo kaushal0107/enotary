@@ -5,6 +5,7 @@ import multer from "multer";
 import { ZodError } from "zod";
 import { ApiError } from "./lib/errors.js";
 import { pingDatabase } from "./db/index.js";
+import { getSecrets } from "./lib/secrets.js";
 import { currentUser, requireAuth, requireRole } from "./middleware/auth.js";
 import * as auth from "./services/auth.js";
 import * as requests from "./services/requests.js";
@@ -25,6 +26,9 @@ const upload = multer({
 });
 
 export function createApp() {
+  // Fail fast on missing or placeholder secrets instead of signing with defaults.
+  getSecrets();
+
   const app = express();
   app.set("trust proxy", 1);
   app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? true, credentials: true }));
