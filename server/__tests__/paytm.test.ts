@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildTransactionParams, generateChecksum, verifyChecksum } from "../services/paytm.js";
+
+// Secrets resolve lazily on first use, so this pins the suite to the mock
+// provider regardless of any local .env.
+vi.stubEnv("NODE_ENV", "test");
+vi.stubEnv("ALLOW_DEV_SECRETS", "true");
+vi.stubEnv("JWT_SECRET", "paytm-unit-test-secret");
+vi.stubEnv("PAYTM_MID", "");
+vi.stubEnv("PAYTM_MERCHANT_KEY", "");
 
 describe("paytm checksums", () => {
   const started = buildTransactionParams({
