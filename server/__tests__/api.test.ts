@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import bcrypt from "bcryptjs";
 import { createApp } from "../app.js";
 import { db } from "../db/index.js";
+import { serviceCatalogue } from "../db/service-catalogue.js";
 import { generateChecksum } from "../services/paytm.js";
 
 let server: Server;
@@ -45,6 +46,13 @@ beforeAll(async () => {
   await db("documents").del();
   await db("requests").del();
   await db("users").whereIn("email", ["t-citizen@example.com", "t-other@example.com", "t-notary@example.com"]).del();
+
+  // The lifecycle test needs the service catalogue; upsert it so the suite
+  // runs against a freshly migrated database without `npm run seed`.
+  await db("notary_services")
+    .insert(serviceCatalogue.map((service) => ({ ...service, active: true })))
+    .onConflict("slug")
+    .merge();
 
   const hash = await bcrypt.hash("password123", 10);
   await db("users").insert([
