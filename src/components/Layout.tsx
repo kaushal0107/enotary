@@ -1,5 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "./ui";
+import { DemoBanner } from "./DemoBanner";
+import { isDemo } from "../lib/api";
 import { useAuth } from "../hooks/useAuth";
 
 export function Layout() {
@@ -15,6 +17,7 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      {isDemo && <DemoBanner />}
       <header className="border-b border-slate-100 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <Link to="/" className="text-lg font-bold tracking-tight text-slate-900">

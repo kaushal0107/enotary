@@ -52,7 +52,7 @@ export function Login({ mode = "signin" }: { mode?: "signin" | "signup" }) {
 
       <Card className="mt-8 p-6">
         <div className="mb-6 rounded-xl bg-seal-50 px-4 py-3 text-sm text-seal-600">
-          <p className="font-semibold">Seeded accounts</p>
+          <p className="font-semibold">Sample accounts</p>
           <p className="mt-1">citizen@example.com and notary@example.com, password <code>password123</code></p>
         </div>
 

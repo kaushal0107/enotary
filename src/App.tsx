@@ -11,7 +11,7 @@ import { NotaryQueue } from "./pages/NotaryQueue";
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider>
         <Routes>
           <Route element={<Layout />}>

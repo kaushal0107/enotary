@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { api, RequestError } from "../lib/api";
+import { api, fetchDocument, isDemo, RequestError } from "../lib/api";
 import { formatDate, rupees } from "../lib/format";
 import { Button, Card, Spinner, StatusBadge } from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
@@ -73,11 +73,32 @@ export function RequestDetail() {
     }
   }
 
+  async function open(documentId: number) {
+    setNotice(null);
+    const tab = window.open("", "_blank");
+    try {
+      const url = URL.createObjectURL(await fetchDocument(documentId));
+      if (tab) tab.location.href = url;
+      else window.location.assign(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      tab?.close();
+      setNotice(error instanceof RequestError ? error.message : "Could not open that document.");
+    }
+  }
+
   async function pay() {
     if (!detail) return;
     setBusy(true);
     setNotice(null);
     try {
+      if (isDemo) {
+        await api.completeMockPayment(detail.id);
+        setNotice("Simulated payment received. Sign in as the notary to review this request.");
+        load();
+        return;
+      }
+
       const started = (await api.startPayment(detail.id)) as {
         configured: boolean;
         params: Record<string, string>;
@@ -173,14 +194,13 @@ export function RequestDetail() {
                     {doc.kind} · {(doc.size_bytes / 1024).toFixed(0)} KB
                   </p>
                 </div>
-                <a
-                  href={`${import.meta.env.VITE_API_URL ?? "/api"}/documents/${doc.id}`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => open(doc.id)}
                   className="whitespace-nowrap text-sm font-medium text-seal-600 hover:underline"
                 >
                   Open
-                </a>
+                </button>
               </li>
             ))}
           </ul>
