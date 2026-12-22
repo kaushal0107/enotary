@@ -22,7 +22,7 @@ queuing at a court for a signature.
 - **Web:** React 19, React Router, Vite 8, TypeScript, Tailwind CSS 4
 - **API:** Express 5, TypeScript, Zod, JWT, bcrypt, pdf-lib
 - **Data:** MySQL 8 via Knex migrations
-- **Tooling:** Vitest, oxlint, GitHub Actions; deploys to Vercel
+- **Tooling:** Vitest, oxlint, GitHub Actions; Vercel configuration included
 
 ## Getting started
 
@@ -128,8 +128,10 @@ verification is rejected with 401 and the request stays unpaid; a repeated callb
 order already marked paid is reported as `already_recorded` rather than reprocessed.
 
 Without `PAYTM_MID` and `PAYTM_MERCHANT_KEY` the app records a signed test transaction
-instead of redirecting, so the whole flow works locally with no merchant account. That
-mock provider is only available outside production and only with `ALLOW_DEV_SECRETS=true`
+instead of redirecting, so the whole flow works locally with no merchant account. In that
+mode the browser asks `POST /api/payments/mock/complete`, and the server signs the
+simulated callback and runs it through the same verified callback handler. The mock
+provider is only available outside production and only with `ALLOW_DEV_SECRETS=true`
 (set in `.env.example`).
 
 ## Security notes
@@ -152,10 +154,28 @@ Built for Vercel: the Vite app is static and `api/index.ts` exports the Express 
 serverless handler, with `vercel.json` rewriting `/api/*` to it. The Knex pool is capped
 low for serverless and the client is cached on `globalThis` so warm invocations reuse it.
 
-Production requires `JWT_SECRET`, `PAYTM_MID` and `PAYTM_MERCHANT_KEY`; the API will not
-start without them. For a real deployment also set `S3_BUCKET` and friends so uploads do not land on the ephemeral
-serverless filesystem, and point `DATABASE_*` at managed MySQL (PlanetScale or Aiven) with
-`DATABASE_SSL=true`.
+The repository carries the Vercel configuration; link a project with `vercel link` or the
+Vercel dashboard. Set these environment variables on the project. With
+`NODE_ENV=production`, which Vercel sets, the API refuses to start without them:
+
+| Variable | Value |
+| --- | --- |
+| `JWT_SECRET` | A long random string, e.g. `openssl rand -hex 32`; the `.env.example` placeholder is rejected |
+| `PAYTM_MID` | Paytm merchant id |
+| `PAYTM_MERCHANT_KEY` | Paytm merchant key |
+
+For a demo deployment, use Paytm's staging (test) credentials: the checkout posts to
+Paytm's staging gateway and `PAYTM_WEBSITE` defaults to `WEBSTAGING`.
+
+> **Warning:** `ALLOW_DEV_SECRETS=true` is for local development only. It turns on the
+> mock payment provider, which marks a request paid with no money involved, and the
+> publicly known development JWT secret when `JWT_SECRET` is unset. Production refuses
+> it, so it cannot make a Vercel demo run without Paytm credentials. Never set it on a
+> deployment other people can reach.
+
+For a real deployment also set `S3_BUCKET` and friends so uploads do not land on the
+ephemeral serverless filesystem, and point `DATABASE_*` at managed MySQL (PlanetScale or
+Aiven) with `DATABASE_SSL=true`.
 
 ## The attestation certificate
 
