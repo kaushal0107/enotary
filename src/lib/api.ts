@@ -1,6 +1,9 @@
 const BASE = import.meta.env.VITE_API_URL ?? "/api";
 const TOKEN_KEY = "enotary.token";
 
+/** True only in the hosted demo build, which has no server behind it. */
+export const isDemo = import.meta.env.VITE_DEMO === "true";
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -22,10 +25,47 @@ export class RequestError extends Error {
   }
 }
 
+async function demo() {
+  const backend = await import("../demo/backend");
+  return {
+    ...backend,
+    async run<T>(work: () => Promise<T>): Promise<T> {
+      try {
+        return await work();
+      } catch (error) {
+        if (error instanceof backend.DemoError) {
+          throw new RequestError(error.status, {
+            error: { message: error.message, details: error.details },
+          });
+        }
+        throw error;
+      }
+    },
+  };
+}
+
+/** Downloads need the auth header, so a plain link to the API would be refused. */
+export async function fetchDocument(id: number): Promise<Blob> {
+  if (import.meta.env.VITE_DEMO === "true") {
+    const { run, demoFile } = await demo();
+    return run(() => demoFile(id, getToken()));
+  }
+  const response = await fetch(`${BASE}/documents/${id}`, {
+    headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+  });
+  if (!response.ok) throw new RequestError(response.status, await response.json().catch(() => null));
+  return response.blob();
+}
+
 export async function request<T>(
   path: string,
   options: { method?: string; body?: unknown; form?: FormData } = {},
 ): Promise<T> {
+  if (import.meta.env.VITE_DEMO === "true") {
+    const { run, demoRequest } = await demo();
+    return run(() => demoRequest<T>(path, options, getToken()));
+  }
+
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
